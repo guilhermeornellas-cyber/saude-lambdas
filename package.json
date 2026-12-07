@@ -1,0 +1,33 @@
+{
+  "name": "saude-lambdas",
+  "version": "1.0.0",
+  "description": "Lambdas de download de faturas de planos de saúde (lote e individual)",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && node scripts/build.mjs",
+    "build:lote": "node scripts/build.mjs lote",
+    "build:individual": "node scripts/build.mjs individual",
+    "invoke:lote": "tsx scripts/invoke-local.ts lote events/lote.json",
+    "invoke:individual": "tsx scripts/invoke-local.ts individual events/individual.json",
+    "deploy:lote": "npm run build:lote && ./scripts/deploy.sh lote",
+    "deploy:individual": "npm run build:individual && ./scripts/deploy.sh individual"
+  },
+  "author": "",
+  "license": "UNLICENSED",
+  "type": "module",
+  "dependencies": {
+    "@sparticuz/chromium": "^158.0.0",
+    "puppeteer-core": "^26.0.0"
+  },
+  "devDependencies": {
+    "@types/aws-lambda": "^8.10.164",
+    "@types/node": "^26.6.11",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "private": true,
+  "engines": {
+    "node": ">=22"
+  }
+}
