@@ -2,10 +2,11 @@ import { normalizeOperatorName, runAutomation } from '../shared/runner';
 import type { OperatorAutomation, SaudeOutput } from '../shared/types';
 import { amil } from './operadoras/amil';
 import { assim } from './operadoras/assim';
+import { klini } from './operadoras/klini';
 import { leveSaude } from './operadoras/levesaude';
 import { unimed } from './operadoras/unimed';
 
-/** Lambda ombrellosolar-homolog-n8n-saude-individual: Amil, Assim, Leve Saúde, Unimed Leste Fluminense e demais operadoras individuais.
+/** Lambda ombrellosolar-homolog-n8n-saude-individual: Amil, Assim, Klini, Leve Saúde, Unimed Leste Fluminense e demais operadoras individuais.
  * SulAmérica: entra aqui assim que o script for migrado. */
 export function resolveAutomation(operadora: string): OperatorAutomation {
   switch (normalizeOperatorName(operadora)) {
@@ -17,6 +18,10 @@ export function resolveAutomation(operadora: string): OperatorAutomation {
     case 'assim saude':
     case 'assim odonto': // marca "Plano odontológico" no login (ver tipo_plano)
       return assim;
+
+    case 'klini':
+    case 'klini saude':
+      return klini;
 
     case 'leve':
     case 'leve saude':

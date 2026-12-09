@@ -5,7 +5,6 @@ import { listCompleted } from '../../shared/files';
 import { competenciaFromVencimento, logPageState, sleep, toBrDate } from '../../shared/portal';
 import type { AutomationContext, OperatorAutomation } from '../../shared/types';
 
-// Adaptado de ~/leveSaude-bot/index.js (portal Solus da empresa).
 const SITE_URL = 'https://www.levesaude.com.br/';
 const COMPANY_PORTAL_URL = 'https://web.solus.levesaude.com.br/empresa/index.php';
 const TIMEOUT_MS = 45_000;
@@ -255,7 +254,6 @@ async function ensureOnlyOpen(page: Page, log: Log): Promise<void> {
   await waitDocumentsList(page);
 }
 
-/** Localiza a linha do vencimento e expande os detalhes (botão "+"). */
 async function expandDueDateRow(page: Page, vencimento: string, log: Log): Promise<DocumentRow & { panelSel: string }> {
   const rows: DocumentRow[] = await page.$$eval('li[id^="row-doc"]', (items) =>
     items.map((li) => {
@@ -297,11 +295,7 @@ async function expandDueDateRow(page: Page, vencimento: string, log: Log): Promi
   return { ...target, panelSel };
 }
 
-/**
- * Clica num botão que abre o PDF e salva em `dir/fileName`. O portal faz window.open(..., 'janela')
- * → /comum/abreAnexo.php (HTML que embute o PDF; o PDF bruto está em ...&raw=1).
- * Também cobre download direto (pasta de downloads) e popups blob:/.pdf.
- */
+/** O portal faz window.open(..., 'janela') → /comum/abreAnexo.php (HTML que embute o PDF; o PDF bruto está em ...&raw=1). */
 async function downloadPdf(page: Page, button: ElementHandle<Element>, dir: string, fileName: string, log: Log): Promise<string> {
   const browser = page.browser();
   const target = path.join(dir, fileName);
@@ -365,7 +359,6 @@ async function downloadPdf(page: Page, button: ElementHandle<Element>, dir: stri
         for (const candidate of candidates) {
           const response = await fetch(candidate, { credentials: 'include' });
           if ((response.headers.get('content-type') ?? '').includes('html')) {
-            // HTML que embute o PDF: segue o src do iframe/embed/object.
             const doc = new DOMParser().parseFromString(await response.text(), 'text/html');
             const embed = doc.querySelector('iframe[src], embed[src], object[data]');
             const link = embed && (embed.getAttribute('src') ?? embed.getAttribute('data'));

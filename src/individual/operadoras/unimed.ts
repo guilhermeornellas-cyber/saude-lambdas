@@ -7,7 +7,6 @@ import { listCompleted } from '../../shared/files';
 import { competenciaFromVencimento, logPageState, sleep, toBrDate } from '../../shared/portal';
 import type { AutomationContext, OperatorAutomation } from '../../shared/types';
 
-// Adaptado de ~/unimed-bot/index.js (Unimed Leste Fluminense, portal PJ).
 const LOGIN_URL = 'https://portal.unimedlestefluminense.coop.br/ServicosPortal/Login.aspx?url=/servicosportal/default.aspx';
 const MENU = ['Serviços', 'Faturamento', 'Download de Documentos'];
 const GRID_READY = 'img[title="Faturas"], [id*="DXCBtn0"]';
@@ -58,10 +57,6 @@ export const unimed: OperatorAutomation = async ({ page, input, downloadDir, log
   log(`Arquivos: ${[...fatura.files, ...extrato.files].join(', ')}`);
 };
 
-// ---------------------------------------------------------------------------
-// DevExpress
-// ---------------------------------------------------------------------------
-
 async function waitDevExpressIdle(page: Page, timeout = 30_000): Promise<void> {
   await sleep(250);
   await page.waitForFunction(
@@ -77,7 +72,6 @@ async function waitDevExpressIdle(page: Page, timeout = 30_000): Promise<void> {
   );
 }
 
-/** Container clicável visível (.dxm-content / a / li) do item de menu com o texto exato. */
 async function findMenuItem(page: Page, text: string, timeout: number): Promise<ElementHandle<Element>> {
   const handle = await page.waitForFunction(
     (wanted) => {
@@ -149,10 +143,6 @@ async function openDocuments(page: Page, log: Log): Promise<void> {
   await waitDevExpressIdle(page);
 }
 
-// ---------------------------------------------------------------------------
-// Login
-// ---------------------------------------------------------------------------
-
 async function firstVisible(page: Page, selector: string): Promise<ElementHandle<Element> | null> {
   for (const el of await page.$$(selector)) {
     if (await el.isVisible()) return el;
@@ -195,20 +185,12 @@ async function login(page: Page, user: string, password: string, log: Log): Prom
   log('Login OK');
 }
 
-// ---------------------------------------------------------------------------
-// Captura de downloads
-// ---------------------------------------------------------------------------
-
 interface InlinePdf {
   buffer: Buffer;
   at: number;
   consumed: boolean;
 }
 
-/**
- * Arquivos de cada clique: download normal (attachment .zip, gravado em `dir` pelo openPage)
- * ou PDF exibido inline (nova aba/iframe/blob), capturado do tráfego de rede.
- */
 class DownloadCapture {
   private readonly inline: InlinePdf[] = [];
   private readonly watched = new WeakSet<Page>();
@@ -237,7 +219,6 @@ class DownloadCapture {
     return new Set((await listCompleted(this.dir)).completed);
   }
 
-  /** Primeiro arquivo recebido após `since`, salvo como `baseName.<ext>`. */
   async waitForFile(since: number, before: Set<string>, baseName: string, timeoutMs: number): Promise<{ file: string; origin: string } | null> {
     const deadline = Date.now() + timeoutMs;
     while (Date.now() < deadline) {
@@ -263,7 +244,6 @@ class DownloadCapture {
     return null;
   }
 
-  /** Descarta capturas duplicadas que cheguem logo após uma captura válida. */
   async discardExtras(before: Set<string>, graceMs = 2000): Promise<void> {
     await sleep(graceMs);
     for (const pdf of this.inline) pdf.consumed = true;
@@ -274,7 +254,6 @@ class DownloadCapture {
     }
   }
 
-  /** Extrai o .zip para `dir` com o nome base e o remove; devolve os arquivos gravados. */
   async unzip(zipName: string, baseName: string): Promise<string[]> {
     const zipPath = path.join(this.dir, zipName);
     const files: string[] = [];
@@ -308,12 +287,11 @@ class DownloadCapture {
       if (buffer.subarray(0, 4).toString() !== '%PDF') return;
       this.inline.push({ buffer, at: Date.now(), consumed: false });
     } catch {
-      // corpo indisponível (aba fechada)
+      return;
     }
   }
 }
 
-/** Lê um .zip sem dependências (métodos stored e deflate). */
 function extractZip(zip: Buffer): { name: string; content: Buffer }[] {
   const end = zip.lastIndexOf(Buffer.from([0x50, 0x4b, 0x05, 0x06]));
   if (end < 0) throw new Error('ZIP inválido baixado da Unimed');
@@ -340,10 +318,6 @@ function extractZip(zip: Buffer): { name: string; content: Buffer }[] {
   }
   return entries;
 }
-
-// ---------------------------------------------------------------------------
-// Grid de documentos
-// ---------------------------------------------------------------------------
 
 /**
  * Marca o botão (Fatura/Extrato) da linha do vencimento. Os ids DXCBtnN são sequenciais no grid
@@ -426,10 +400,6 @@ async function reloadDocuments(page: Page, documentsUrl: string, log: Log): Prom
   await openDocuments(page, log);
 }
 
-/**
- * O botão dispara um callback que redireciona o frame para DownloadDocumento.aspx (attachment .zip).
- * Até 2 tentativas; devolve o vencimento da linha e os arquivos gravados.
- */
 async function downloadDocument(args: {
   page: Page;
   capture: DownloadCapture;

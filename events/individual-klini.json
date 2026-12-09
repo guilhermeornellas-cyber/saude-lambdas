@@ -1,0 +1,10 @@
+{
+  "subtask_gid": "1200000000000004",
+  "cliente": "Cliente Exemplo LTDA",
+  "operadora": "Klini Saúde",
+  "login_operadora": "SEU_USUARIO_EMPRESA_AQUI",
+  "senha_operadora": "SUA_SENHA_AQUI",
+  "vencimento_fatura": "2026-12-10",
+  "fonte_credencial": "asana",
+  "fechar_na_moltrio": false
+}
