@@ -7,7 +7,7 @@ import { competenciaFromVencimento, logPageState, sleep, toBrDate } from '../../
 import { normalizeOperatorName } from '../../shared/runner';
 import type { AutomationContext, OperatorAutomation, SaudeInput } from '../../shared/types';
 
-// Adaptado de ~/assim-bot/index.js (portal empresarial: Login > Responsável pela Empresa > 2ª via de boleto).
+
 const HOME_URL = 'http://assim.com.br/site/?area=acesso-empresa';
 const COMPANY_LOGIN_URL = 'https://assim.com.br/site/?area=empresas';
 const NAV_TIMEOUT_MS = 45_000;
@@ -73,7 +73,7 @@ function resolvePlano(input: SaudeInput): Plano {
   return 'saude';
 }
 
-/** O campo do portal aceita só números: remove pontuação de códigos como "481.375". */
+
 function companyCode(input: SaudeInput): string {
   const raw = input.login_operadora.trim();
   return /^[\d.\-/\s]+$/.test(raw) ? raw.replace(/\D/g, '') : raw;
@@ -102,7 +102,7 @@ async function poll<T>(fn: () => Promise<T>, { timeout = 10_000, interval = 300 
   return null;
 }
 
-/** goto tolerante: o site da Assim nunca chega a "load"/"networkidle"; basta o DOM. */
+
 async function goto(page: Page, url: string, log: Log): Promise<void> {
   try {
     await page.goto(url, { waitUntil: 'domcontentloaded', timeout: NAV_TIMEOUT_MS });
@@ -116,10 +116,7 @@ async function goto(page: Page, url: string, log: Log): Promise<void> {
 // Modais, pop-ups e cookies
 // ---------------------------------------------------------------------------
 
-/**
- * Marca (data-rpa-modal) e devolve os modais realmente visíveis. A página tem ~12 botões idênticos
- * "Fechar Caixa Externa", um por modal oculto: é preciso o botão DENTRO do modal visível.
- */
+
 function visibleModals(frame: Frame): Promise<{ sel: string; id: string }[]> {
   return frame
     .evaluate(() => {
@@ -167,7 +164,7 @@ async function closeModal(page: Page, frame: Frame, { sel, id }: { sel: string; 
   );
   await sleep(300);
 
-  // 2) Clique real no × do modal visível.
+
   const closeSelectors = [
     'button.close[title="Fechar Caixa Externa"]',
     'button.close[data-dismiss="modal"]',
@@ -193,7 +190,7 @@ async function closeModal(page: Page, frame: Frame, { sel, id }: { sel: string; 
     }
   }
 
-  // 3) API do Bootstrap (4: jQuery.fn.modal / 5: bootstrap.Modal).
+ 
   await frame
     .evaluate((s) => {
       const modal = document.querySelector(s);
@@ -226,7 +223,7 @@ async function closeModal(page: Page, frame: Frame, { sel, id }: { sel: string; 
     return;
   }
 
-  // 5) Força bruta no DOM.
+
   await frame
     .evaluate((s) => {
       const modal = document.querySelector<HTMLElement>(s);
@@ -307,7 +304,7 @@ async function closePopups(page: Page, log: Log, waitAppearMs: number): Promise<
     { timeout: waitAppearMs, interval: 300 },
   );
 
-  // Um modal pode abrir outro em sequência.
+
   for (let round = 0; round < 5; round++) {
     let closedAny = false;
     for (const frame of page.frames()) {
@@ -323,9 +320,7 @@ async function closePopups(page: Page, log: Log, waitAppearMs: number): Promise<
   }
 }
 
-// ---------------------------------------------------------------------------
-// Busca e clique por texto (em todos os frames), acompanhando novas abas
-// ---------------------------------------------------------------------------
+
 
 let targetSeq = 0;
 
@@ -389,7 +384,7 @@ async function clickHandle(handle: ElementHandle<Element>): Promise<void> {
   await handle.click({ delay: 40 }).catch(() => handle.evaluate((el) => (el as HTMLElement).click()));
 }
 
-/** Clica e devolve a aba onde o fluxo continua (nova aba aberta pelo clique, ou a mesma). */
+
 async function clickAndFollow(page: Page, handle: ElementHandle<Element>, log: Log): Promise<Page> {
   const browser = page.browser();
   const newTab = new Promise<Page | null>((resolve) => {
@@ -481,7 +476,7 @@ async function fillLogin(page: Page, input: SaudeInput, plano: Plano, log: Log):
   const radioSel = odonto ? 'input[name="tipoP"][value="O"], #tipoLogin2' : 'input[name="tipoP"][value="S"], #tipoLogin1';
   const radio = await page.$(radioSel);
   if (radio) {
-    // O <label> envolve o input; clicar nele é o que o usuário faria.
+    
     const label = (await radio.evaluateHandle((r) => r.closest('label') ?? r)).asElement() as ElementHandle<Element> | null;
     await (label ?? radio).click().catch(() => radio.evaluate((r) => (r as HTMLElement).click()));
   } else {
@@ -501,7 +496,7 @@ async function fillLogin(page: Page, input: SaudeInput, plano: Plano, log: Log):
   log(`Tipo de produto: ${odonto ? 'Plano odontológico' : 'Plano de saúde'} (marcado=${checked})`);
   if (!checked) throw new Error('Não foi possível marcar o tipo de produto no login da Assim');
 
-  // Máscaras de input às vezes engolem caracteres: confere e, se preciso, preenche via DOM.
+  
   const typed = await page.evaluate(() => ({
     code: document.querySelector<HTMLInputElement>('input#login')?.value,
     passwordLength: document.querySelector<HTMLInputElement>('input#input-senha')?.value.length,
@@ -527,7 +522,7 @@ async function fillLogin(page: Page, input: SaudeInput, plano: Plano, log: Log):
   }
 }
 
-/** Clica em Entrar (tratando escolha de contrato e alert() de erro) e devolve a aba da área logada. */
+
 async function submitLogin(page: Page, input: SaudeInput, log: Log): Promise<Page> {
   log('Clicando em "Entrar"');
   const button =
@@ -535,7 +530,7 @@ async function submitLogin(page: Page, input: SaudeInput, log: Log): Promise<Pag
     (await findClickableByText(page, ['Entrar'], 'button, input[type="submit"]'))?.handle ??
     null;
 
-  // Logins inválidos exibem um alert(): captura a mensagem para o erro.
+  
   let alertMessage: string | null = null;
   const onDialog = async (dialog: { message(): string; accept(): Promise<void> }) => {
     alertMessage = dialog.message();
@@ -553,7 +548,7 @@ async function submitLogin(page: Page, input: SaudeInput, log: Log): Promise<Pag
     ]);
   }
 
-  // Login com mais de um contrato: escolhe o que bate com `cliente` (ou o primeiro) e reenvia.
+  
   const needsContract = await page
     .evaluate(() => {
       const box = document.querySelector<HTMLElement>('#dados-contratos');
@@ -653,7 +648,7 @@ async function openSecondCopy(page: Page, log: Log): Promise<Page> {
   return tab;
 }
 
-/** Marca o rádio <input name="opcaoBoleto" value="MM/AAAA"> do vencimento. Retorna o frame, ou null se a tela não o tiver. */
+
 async function selectBoletoOption(page: Page, vencimento: string, log: Log): Promise<Frame | null> {
   const mesAno = vencimento.split('/').slice(1).join('/');
   const sel = 'input[type="radio"][name="opcaoBoleto"]';
@@ -714,10 +709,7 @@ async function selectBoletoOption(page: Page, vencimento: string, log: Log): Pro
   return frame;
 }
 
-/**
- * Com o rádio opcaoBoleto marcado, procura as ações (boleto/demonstrativo) em escopos crescentes:
- * linha do rádio → formulário → página (ignorando menu/rodapé).
- */
+
 function actionsNearOption(frame: Frame): Promise<Omit<FoundActions, 'frame'> | null> {
   return frame
     .evaluate(() => {
@@ -812,7 +804,7 @@ function actionsNearOption(frame: Frame): Promise<Omit<FoundActions, 'frame'> | 
     .catch(() => null);
 }
 
-/** Sem o rádio opcaoBoleto: menor contêiner com a data do vencimento e algum clicável. */
+
 async function actionsInDueDateRow(page: Page, vencimento: string): Promise<FoundActions | null> {
   for (const frame of page.frames()) {
     const marked = await frame
@@ -900,11 +892,7 @@ async function locateActions(page: Page, vencimento: string, log: Log): Promise<
 // Downloads
 // ---------------------------------------------------------------------------
 
-/**
- * Junta os PDFs em `downloadDir` (lidos depois pelo runner, como na Amil), vindos de:
- * download normal (CDP, configurado em openPage), PDF exibido inline (capturado da rede),
- * ou extraído/impresso de uma nova aba. Nomeia como `<Prefixo>_<AAAA-MM-DD>.pdf`.
- */
+
 class PdfCollector {
   prefix = 'arquivo';
   private readonly named = new Set<string>();
@@ -935,7 +923,7 @@ class PdfCollector {
     return new Set((await listCompleted(this.dir)).completed);
   }
 
-  /** Espera algum arquivo novo desde `before` (e nenhum pendente); downloads CDP recebem o nome padrão. */
+  
   async waitForNew(before: Set<string>, timeoutMs: number): Promise<boolean> {
     const ok = await poll(
       async () => {
@@ -966,7 +954,7 @@ class PdfCollector {
     this.log(`PDF salvo (${origin}): ${path.basename(target)}`);
   }
 
-  /** Fallback: extrai o PDF de uma aba (blob:, iframe, embed, object ou a própria URL); senão imprime a aba. */
+  
   async extractFromTab(tab: Page, prefix: string): Promise<void> {
     await poll(() => tab.evaluate(() => document.readyState !== 'loading'), { timeout: 10_000 });
     await sleep(1500);

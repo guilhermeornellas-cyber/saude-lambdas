@@ -5,9 +5,9 @@ Download de faturas de planos de saúde via Puppeteer + `@sparticuz/chromium`, e
 | Lambda | Código | Operadoras |
 |---|---|---|
 | `ombrellosolar-homolog-n8n-saude-lote` | `src/lote/` | Bradesco, Porto Seguro |
-| `ombrellosolar-homolog-n8n-saude-individual` | `src/individual/` | Amil, Assim (SulAmérica: pendente) |
+| `ombrellosolar-homolog-n8n-saude-individual` | `src/individual/` | Amil, Assim, Unimed Leste Fluminense (SulAmérica: pendente) |
 
-Hapvida/NotreDame e Unimed **não** passam por aqui: já têm Lambdas próprias em produção.
+Hapvida/NotreDame **não** passa por aqui: já tem Lambda própria em produção. A Unimed Leste Fluminense também tinha Lambda própria; a automação agora está na `individual`.
 
 ## Mapeamento do payload por operadora
 | Operadora | `login_operadora` | `cliente` é usado como | Competência | Origem |
@@ -16,6 +16,7 @@ Hapvida/NotreDame e Unimed **não** passam por aqui: já têm Lambdas próprias 
 | Porto | CPF do usuário | estipulante no dropdown (ex.: `CONTTABILIDADE`) | mês/ano do vencimento | `~/porto-bot` |
 | Amil | usuário do Gestor de empresa | contrato no dropdown | mês/ano do vencimento | `~/amil-bot` |
 | Assim | código da empresa (Responsável pela Empresa) | contrato, só se o portal pedir a escolha no login | opção MM/AAAA do vencimento (boleto + demonstrativo) | `~/assim-bot` |
+| Unimed Leste Fluminense | usuário do portal PJ | – (não usado) | linha do grid com o vencimento (Fatura + Extrato, .zip extraído) | `~/unimed-bot` |
 
 ## Campos opcionais do payload (por operadora)
 Nenhuma operadora lê variáveis de ambiente: tudo vem do payload do n8n (a única variável de ambiente é `PROXY_URL`, de infraestrutura; veja abaixo).

@@ -2,9 +2,9 @@ import { normalizeOperatorName, runAutomation } from '../shared/runner';
 import type { OperatorAutomation, SaudeOutput } from '../shared/types';
 import { amil } from './operadoras/amil';
 import { assim } from './operadoras/assim';
+import { unimed } from './operadoras/unimed';
 
-/** Lambda ombrellosolar-homolog-n8n-saude-individual: Amil, Assim e demais operadoras individuais.
- * Unimed tem Lambda própria em produção e não passa por aqui.
+/** Lambda ombrellosolar-homolog-n8n-saude-individual: Amil, Assim, Unimed Leste Fluminense e demais operadoras individuais.
  * SulAmérica: entra aqui assim que o script for migrado. */
 export function resolveAutomation(operadora: string): OperatorAutomation {
   switch (normalizeOperatorName(operadora)) {
@@ -16,6 +16,12 @@ export function resolveAutomation(operadora: string): OperatorAutomation {
     case 'assim saude':
     case 'assim odonto': // marca "Plano odontológico" no login (ver tipo_plano)
       return assim;
+
+    // Só o portal da Unimed Leste Fluminense: outra Unimed com nome "Unimed" cairia aqui.
+    case 'unimed':
+    case 'unimed leste':
+    case 'unimed leste fluminense':
+      return unimed;
 
     default:
       throw new Error(`Operadora "${operadora}" não é atendida pela Lambda individual`);
