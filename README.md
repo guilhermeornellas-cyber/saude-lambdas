@@ -5,7 +5,7 @@ Download de faturas de planos de saúde via Puppeteer + `@sparticuz/chromium`, e
 | Lambda | Código | Operadoras |
 |---|---|---|
 | `ombrellosolar-homolog-n8n-saude-lote` | `src/lote/` | Bradesco, Porto Seguro |
-| `ombrellosolar-homolog-n8n-saude-individual` | `src/individual/` | Amil (Assim, SulAmérica: pendentes) |
+| `ombrellosolar-homolog-n8n-saude-individual` | `src/individual/` | Amil, Assim (SulAmérica: pendente) |
 
 Hapvida/NotreDame e Unimed **não** passam por aqui: já têm Lambdas próprias em produção.
 
@@ -15,6 +15,7 @@ Hapvida/NotreDame e Unimed **não** passam por aqui: já têm Lambdas próprias 
 | Bradesco | CPF do usuário | termo da busca de faturas (ex.: `engarde`) | – (baixa a subfatura listada) | `~/bradesco-bot` |
 | Porto | CPF do usuário | estipulante no dropdown (ex.: `CONTTABILIDADE`) | mês/ano do vencimento | `~/porto-bot` |
 | Amil | usuário do Gestor de empresa | contrato no dropdown | mês/ano do vencimento | `~/amil-bot` |
+| Assim | código da empresa (Responsável pela Empresa) | contrato, só se o portal pedir a escolha no login | opção MM/AAAA do vencimento (boleto + demonstrativo) | `~/assim-bot` |
 
 ## Campos opcionais do payload (por operadora)
 Nenhuma operadora lê variáveis de ambiente: tudo vem do payload do n8n (a única variável de ambiente é `PROXY_URL`, de infraestrutura; veja abaixo).
@@ -24,6 +25,7 @@ Nenhuma operadora lê variáveis de ambiente: tudo vem do payload do n8n (a úni
 | `cnpj_corretora` | Bradesco (obrigatório) | CNPJ da corretora (1ª tela do login) |
 | `susep_corretora` | Porto (obrigatório) | Código SUSEP da corretora |
 | `codigo_usuario_portal` | Porto (opcional) | `webusrcod`; habilita a rota direta do Resumo da Fatura como fallback |
+| `tipo_plano` | Assim (opcional) | `saude` (padrão) ou `odonto`; operadora "Assim Odonto" também marca odonto |
 
 ## Estrutura
 - `src/shared/types.ts` – `SaudeInput`, `SaudeOutput`, contrato `OperatorAutomation`

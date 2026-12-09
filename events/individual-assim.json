@@ -1,0 +1,11 @@
+{
+  "subtask_gid": "1200000000000001",
+  "cliente": "Cliente Exemplo LTDA",
+  "operadora": "Assim Saúde",
+  "login_operadora": "000000",
+  "senha_operadora": "senha-aqui",
+  "vencimento_fatura": "2026-12-10",
+  "tipo_plano": "saude",
+  "fonte_credencial": "asana",
+  "fechar_na_moltrio": false
+}

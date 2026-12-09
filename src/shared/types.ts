@@ -19,6 +19,8 @@ export interface SaudeInput {
   susep_corretora?: string;
   /** Porto (opcional): código do usuário no portal (webusrcod), habilita a rota direta do Resumo da Fatura. */
   codigo_usuario_portal?: string;
+  /** Assim (opcional): "saude" (padrão) ou "odonto", tipo de produto marcado no login. */
+  tipo_plano?: string;
 }
 
 /** Campos opcionais do SaudeInput que uma operadora pode exigir. */

@@ -18,7 +18,8 @@ const MIME_TYPES: Record<string, string> = {
 const isPending = (name: string) => PENDING_SUFFIXES.some((suffix) => name.endsWith(suffix));
 const isHidden = (name: string) => name.startsWith('.');
 
-async function listCompleted(dir: string): Promise<{ completed: string[]; pending: boolean }> {
+/** Lista os arquivos completos em `dir` e informa se ainda há download pendente (.crdownload). */
+export async function listCompleted(dir: string): Promise<{ completed: string[]; pending: boolean }> {
   const entries = (await readdir(dir).catch(() => [] as string[])).filter((name) => !isHidden(name));
   return { completed: entries.filter((name) => !isPending(name)).sort(), pending: entries.some(isPending) };
 }
