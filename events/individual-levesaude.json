@@ -1,0 +1,10 @@
+{
+  "subtask_gid": "1200000000000003",
+  "cliente": "Cliente Exemplo LTDA",
+  "operadora": "Leve Saúde",
+  "login_operadora": "CNPJ_DA_EMPRESA_AQUI",
+  "senha_operadora": "SUA_SENHA_AQUI",
+  "vencimento_fatura": "2026-12-30",
+  "fonte_credencial": "asana",
+  "fechar_na_moltrio": false
+}
