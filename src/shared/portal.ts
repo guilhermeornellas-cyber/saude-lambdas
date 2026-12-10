@@ -3,6 +3,48 @@ import type { SaudeInput, SaudeInputOptionalField } from './types';
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Limite para consultar um frame: iframes de terceiros (antifraude, reCAPTCHA) podem nunca criar contexto e travar o evaluate. */
+export const FRAME_PROBE_MS = 1500;
+
+/**
+ * Resolve com `fallback` se a ação falhar ou passar de `ms`. Recebe uma função porque o Puppeteer lança
+ * "detached Frame" de forma síncrona, antes de existir uma promessa para capturar.
+ */
+export async function withTimeout<T>(action: () => Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const timeout = new Promise<T>((resolve) => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  try {
+    return await Promise.race([action().catch(() => fallback), timeout]);
+  } catch {
+    return fallback;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/**
+ * Roda `probe` em todos os frames vivos em paralelo (cada um limitado a FRAME_PROBE_MS) e devolve
+ * o primeiro resultado verdadeiro, na ordem dos frames (principal primeiro).
+ */
+export async function probeFrames<T>(page: Page, probe: (frame: Frame) => Promise<T>): Promise<{ frame: Frame; value: NonNullable<T> } | null> {
+  const frames = liveFrames(page);
+  const values = await Promise.all(frames.map((frame) => withTimeout<T | null>(() => probe(frame), FRAME_PROBE_MS, null)));
+  const index = values.findIndex((value) => Boolean(value));
+  return index >= 0 && !frames[index]!.detached ? { frame: frames[index]!, value: values[index] as NonNullable<T> } : null;
+}
+
+/**
+ * Frames vivos da página, o principal primeiro (onde quase sempre está o que se procura). Iframes que ainda
+ * não carregaram documento (about:blank, sem URL) ficam de fora: são os que travam o evaluate.
+ */
+export function liveFrames(page: Page): Frame[] {
+  const main = page.mainFrame();
+  const loaded = page.frames().filter((f) => f !== main && /^https?:/.test(f.url()));
+  return [main, ...loaded].filter((f) => !f.detached);
+}
+
 /** Converte "2026-12-10" ou "10/12/2026" para "10/12/2026". */
 export function toBrDate(value: string): string {
   const iso = value.match(/^(\d{4})-(\d{2})-(\d{2})/);

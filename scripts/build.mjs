@@ -12,6 +12,8 @@ const LAMBDAS = {
 };
 // Dependências com binários/ESM dinâmico: ficam fora do bundle e são instaladas no pacote.
 const EXTERNAL_DEPS = ['@sparticuz/chromium', 'puppeteer-core'];
+// Já vem no runtime Node.js da Lambda (AWS SDK v3): fica fora do bundle e do pacote.
+const RUNTIME_PROVIDED = ['@aws-sdk/*'];
 
 const targets = process.argv[2] ? [process.argv[2]] : Object.keys(LAMBDAS);
 
@@ -31,7 +33,7 @@ for (const name of targets) {
     target: 'node22',
     format: 'esm',
     sourcemap: 'inline',
-    external: EXTERNAL_DEPS,
+    external: [...EXTERNAL_DEPS, ...RUNTIME_PROVIDED],
   });
 
   // Versões exatas instaladas no projeto: Chromium e puppeteer-core precisam andar juntos.
