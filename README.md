@@ -28,6 +28,7 @@ Nenhuma operadora lê variáveis de ambiente: tudo vem do payload do n8n (as var
 | `cnpj_corretora` | Bradesco (obrigatório) | CNPJ da corretora (1ª tela do login) |
 | `susep_corretora` | Porto (obrigatório) | Código SUSEP da corretora |
 | `codigo_usuario_portal` | Porto (opcional) | `webusrcod`; habilita a rota direta do Resumo da Fatura como fallback |
+| `session_state` | Porto (opcional) | Sessão devolvida na execução anterior (objeto ou string JSON); com ela o login é pulado enquanto a sessão valer |
 | `tipo_plano` | Assim (opcional) | `saude` (padrão) ou `odonto`; operadora "Assim Odonto" também marca odonto |
 
 ## Estrutura
@@ -52,9 +53,9 @@ CHROME_PATH=/usr/bin/google-chrome HEADLESS=false npm run invoke:individual   # 
 DEPLOY_BUCKET=<bucket> npm run deploy:lote   # zip > 50 MB → upload via S3
 ```
 
-Login assistido da Porto (renova a sessão do S3 quando o reCAPTCHA barra o login automático): com `HEADLESS=false` e sem `CAPTCHA_API_KEY`, se o login travar no reCAPTCHA a automação avisa no log e espera você clicar em "Entrar" na janela do Chrome (até `MANUAL_LOGIN_TIMEOUT_SECONDS`, padrão 60). Depois segue sozinha e salva a sessão no `SESSION_BUCKET`. `CHROME_USER_DATA_DIR=<pasta>` reaproveita um perfil do Chrome entre execuções, o que tende a dar score melhor.
+Login assistido da Porto: com `HEADLESS=false` e sem `CAPTCHA_API_KEY`, se o login travar no reCAPTCHA a automação avisa no log e espera você clicar em "Entrar" na janela do Chrome (até `MANUAL_LOGIN_TIMEOUT_SECONDS`, padrão 60). `SESSION_STATE_FILE=<arquivo>` faz o papel do n8n: manda a sessão do arquivo no payload e grava nele a sessão devolvida. `CHROME_USER_DATA_DIR=<pasta>` reaproveita um perfil do Chrome entre execuções.
 ```bash
-CHROME_PATH=/usr/bin/google-chrome HEADLESS=false SESSION_BUCKET=<bucket> AWS_PROFILE=<perfil> \
+CHROME_PATH=/usr/bin/google-chrome HEADLESS=false SESSION_STATE_FILE=/tmp/porto-session.json \
   npx tsx scripts/invoke-local.ts lote events/lote.json
 ```
 
@@ -62,8 +63,9 @@ CHROME_PATH=/usr/bin/google-chrome HEADLESS=false SESSION_BUCKET=<bucket> AWS_PR
 - Runtime: **Node.js 22.x ou 24.x**, arquitetura **x86_64**, handler **`index.handler`**
 - Memória: ≥ **2048 MB**; timeout: **5 min**; armazenamento efêmero: 1024 MB
 - Variável de ambiente opcional **`PROXY_URL`** (`http://usuario:senha@host:porta` ou `http://host:porta`): todo o tráfego do Chromium sai pelo proxy (ex.: residencial brasileiro, para o antifraude da Porto). Caracteres especiais no usuário/senha precisam de URL-encoding (`@` → `%40`). Vale para as duas Lambdas onde for definida.
-- Sessão da Porto em S3 (Lambda lote, opcional):
-  - `SESSION_BUCKET`: bucket **privado** onde os cookies ficam em `saude-sessions/porto/<hash de CPF+SUSEP>.json`. Sem ela, todo run faz login completo. Os cookies equivalem a uma sessão logada: use bucket com criptografia, sem acesso público e com lifecycle curto (ex.: expirar em 2 dias).
-  - `SESSION_PREFIX` (padrão `saude-sessions`) e `SESSION_MAX_AGE_HOURS` (padrão `24`; sessão mais velha é ignorada).
-  - A role da Lambda precisa de `s3:GetObject` e `s3:PutObject` em `arn:aws:s3:::<bucket>/saude-sessions/*`. O `@aws-sdk/client-s3` vem do runtime Node.js da Lambda (não vai no zip).
+- Sessão da Porto (a Lambda é stateless; quem guarda é o n8n):
+  - A resposta traz `session_state` (cookies + storage) sempre que houve login, mesmo se a consulta falhar depois. O n8n guarda (Storage Node) e manda de volta no campo `session_state` do próximo payload. Enquanto a sessão valer, o login é pulado.
+  - `session_state` equivale a uma sessão logada da Porto: trate como credencial no n8n (não logar, não expor em execuções compartilhadas).
+  - `SESSION_MAX_AGE_HOURS` (padrão `24`): sessão mais velha é ignorada.
+  - Opcional, fora do fluxo do n8n: com `SESSION_BUCKET` definido, a sessão também é lida/gravada no S3 em `saude-sessions/porto/<hash de CPF+SUSEP>.json` (exige `s3:GetObject`/`s3:PutObject`). Sem `SESSION_BUCKET`, a Lambda não faz nenhuma chamada ao S3.
 - CAPTCHA no login da Porto (opcional): `CAPTCHA_API_KEY` e `CAPTCHA_PROVIDER` (`capsolver`, padrão, ou `2captcha`). Só é usado quando o login trava com CAPTCHA; sem a chave, o erro diz qual desafio apareceu. Opcionais: `CAPTCHA_USE_PROXY=true` (o solver resolve pelo mesmo `PROXY_URL`), `CAPTCHA_PAGE_ACTION` (action do reCAPTCHA v3, padrão `login`) e `CAPTCHA_TIMEOUT_SECONDS` (padrão `120`). Com o solver, aumente o timeout da Lambda (sugestão: 5 min).

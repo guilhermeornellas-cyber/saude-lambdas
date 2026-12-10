@@ -1,7 +1,7 @@
 import type { Browser } from 'puppeteer-core';
 import { launchBrowser, openPage } from './browser';
 import { DOWNLOAD_DIR, readDownloadsAsBase64, resetDownloadDir } from './files';
-import type { OperatorAutomation, SaudeInput, SaudeOutput } from './types';
+import type { OperatorAutomation, SaudeInput, SaudeOutput, SessionState } from './types';
 
 const REQUIRED_FIELDS: (keyof SaudeInput)[] = [
   'subtask_gid',
@@ -53,6 +53,7 @@ export async function runAutomation(
 
   let input: Partial<SaudeInput> = (event ?? {}) as Partial<SaudeInput>;
   let browser: Browser | undefined;
+  let sessionState: SessionState | null = null;
 
   const buildOutput = (sucesso: boolean, erro: string | null, arquivos: SaudeOutput['arquivos'] = []) => ({
     sucesso,
@@ -63,6 +64,7 @@ export async function runAutomation(
     logs,
     segundos: Math.round((Date.now() - startedAt) / 100) / 10,
     erro,
+    session_state: sessionState,
   });
 
   try {
@@ -74,7 +76,15 @@ export async function runAutomation(
     browser = await launchBrowser();
     const page = await openPage(browser, DOWNLOAD_DIR);
 
-    await automation({ page, input: input as SaudeInput, downloadDir: DOWNLOAD_DIR, log });
+    await automation({
+      page,
+      input: input as SaudeInput,
+      downloadDir: DOWNLOAD_DIR,
+      log,
+      exportSession: (state) => {
+        sessionState = state;
+      },
+    });
 
     const arquivos = await readDownloadsAsBase64(DOWNLOAD_DIR);
     if (arquivos.length === 0) throw new Error('Automação finalizada sem nenhum arquivo baixado');

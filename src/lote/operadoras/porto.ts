@@ -24,7 +24,8 @@ const SUSEP_BUTTON = '#btnAvancarSusep';
  * Corretor Online: login (CPF/senha → SUSEP) → Saúde → Resumo da Fatura → estipulante + competência → PDF.
  *
  * Payload: login_operadora (CPF), senha_operadora, cliente (estipulante), vencimento_fatura (competência),
- * susep_corretora e, opcional, codigo_usuario_portal (rota direta do Resumo da Fatura).
+ * susep_corretora e, opcionais, codigo_usuario_portal (rota direta do Resumo da Fatura) e
+ * session_state (sessão devolvida na execução anterior, para pular o login).
  */
 export const porto: OperatorAutomation = async (ctx) => {
   const { page, input, downloadDir, log } = ctx;
@@ -33,22 +34,23 @@ export const porto: OperatorAutomation = async (ctx) => {
   const estipulante = input.cliente.toUpperCase();
 
   const sesnum = trackSesnum(page);
-  const session = createSessionStore('porto', `${input.login_operadora.replace(/\D/g, '')}|${susep}`, log, /portoseguro\.com\.br/i);
-  const restored = (await session?.restore(page)) ?? false;
+  const session = createSessionStore('porto', `${input.login_operadora.replace(/\D/g, '')}|${susep}`, ctx, /portoseguro\.com\.br/i);
+  const restored = await session.restore(page);
 
   await openPortal(page, log);
   if (restored && (await hasLoggedInSession(page, log))) {
-    log('Sessão salva ainda válida: login pulado');
+    log('Sessão anterior ainda válida: login pulado');
   } else {
     if (restored) {
-      log('Sessão salva expirada; fazendo login completo');
-      await session!.discard(page);
+      log('Sessão anterior expirada; fazendo login completo');
+      await session.discard(page);
       await openPortal(page, log);
     }
     await login(ctx, susep);
     await ensureLoggedIn(page, log);
-    await session?.save(page);
   }
+  // exporta já aqui: se a consulta falhar depois, o n8n ainda recebe a sessão válida
+  await session.save(page);
 
   await closePostLoginModals(page, log);
   const saudePage = await openSaudeMenu(page, log, sesnum);
@@ -88,7 +90,7 @@ export const porto: OperatorAutomation = async (ctx) => {
 
   const files = await waitForDownloads(downloadDir);
   log(`Arquivo(s) baixado(s): ${files.join(', ')}`);
-  await session?.save(page);
+  await session.save(page);
 };
 
 async function openPortal(page: Page, log: Log): Promise<void> {
