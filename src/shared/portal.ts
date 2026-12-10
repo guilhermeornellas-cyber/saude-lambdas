@@ -3,20 +3,17 @@ import type { SaudeInput, SaudeInputOptionalField } from './types';
 
 export const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
-/** Limite para consultar um frame: iframes de terceiros (antifraude, reCAPTCHA) podem nunca criar contexto e travar o evaluate. */
+// iframe de antifraude às vezes nunca cria contexto e o evaluate fica pendurado para sempre
 export const FRAME_PROBE_MS = 1500;
 
-/**
- * Resolve com `fallback` se a ação falhar ou passar de `ms`. Recebe uma função porque o Puppeteer lança
- * "detached Frame" de forma síncrona, antes de existir uma promessa para capturar.
- */
+// Recebe função (e não promise) porque o Puppeteer lança "detached Frame" de forma síncrona.
 export async function withTimeout<T>(action: () => Promise<T>, ms: number, fallback: T): Promise<T> {
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<T>((resolve) => {
     timer = setTimeout(() => resolve(fallback), ms);
   });
   try {
-    return await Promise.race([action().catch(() => fallback), timeout]);
+    return await Promise.race([action(), timeout]);
   } catch {
     return fallback;
   } finally {
@@ -24,10 +21,7 @@ export async function withTimeout<T>(action: () => Promise<T>, ms: number, fallb
   }
 }
 
-/**
- * Roda `probe` em todos os frames vivos em paralelo (cada um limitado a FRAME_PROBE_MS) e devolve
- * o primeiro resultado verdadeiro, na ordem dos frames (principal primeiro).
- */
+/** Consulta todos os frames em paralelo e devolve o primeiro resultado verdadeiro (frame principal primeiro). */
 export async function probeFrames<T>(page: Page, probe: (frame: Frame) => Promise<T>): Promise<{ frame: Frame; value: NonNullable<T> } | null> {
   const frames = liveFrames(page);
   const values = await Promise.all(frames.map((frame) => withTimeout<T | null>(() => probe(frame), FRAME_PROBE_MS, null)));
@@ -35,10 +29,7 @@ export async function probeFrames<T>(page: Page, probe: (frame: Frame) => Promis
   return index >= 0 && !frames[index]!.detached ? { frame: frames[index]!, value: values[index] as NonNullable<T> } : null;
 }
 
-/**
- * Frames vivos da página, o principal primeiro (onde quase sempre está o que se procura). Iframes que ainda
- * não carregaram documento (about:blank, sem URL) ficam de fora: são os que travam o evaluate.
- */
+// iframes ainda sem documento (about:blank) ficam de fora: são eles que travam o evaluate
 export function liveFrames(page: Page): Frame[] {
   const main = page.mainFrame();
   const loaded = page.frames().filter((f) => f !== main && /^https?:/.test(f.url()));

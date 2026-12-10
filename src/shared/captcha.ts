@@ -10,16 +10,14 @@ export type CaptchaKind = 'recaptcha' | 'hcaptcha' | 'turnstile';
 export interface CaptchaChallenge {
   kind: CaptchaKind;
   sitekey: string;
-  /** URL do documento que hospeda o widget (é a que o solver precisa). */
   pageUrl: string;
   enterprise: boolean;
-  /** reCAPTCHA v3 (score, sem desafio visual): carregado com `render=<sitekey>`. */
   v3: boolean;
   invisible: boolean;
   action?: string;
-  /** Desafio visual aberto na tela (grade de imagens do reCAPTCHA, hCaptcha, Turnstile interativo). */
+  /** grade de imagens / desafio aberto na tela */
   challengeVisible: boolean;
-  /** Widget visível que precisa ser resolvido antes do submit (checkbox v2, hCaptcha, Turnstile). */
+  /** checkbox ou widget que precisa ser resolvido antes do submit */
   widgetVisible: boolean;
 }
 
@@ -30,7 +28,7 @@ interface FrameScan {
   scripts: string[];
 }
 
-/** Procura reCAPTCHA (v2/v3/Enterprise), hCaptcha e Cloudflare Turnstile em todos os frames da página. */
+/** reCAPTCHA (v2/v3/Enterprise), hCaptcha ou Turnstile em qualquer frame; devolve o mais relevante. */
 export async function detectCaptcha(page: Page): Promise<CaptchaChallenge | null> {
   const found: CaptchaChallenge[] = [];
   const add = (c: CaptchaChallenge) => {
@@ -43,17 +41,17 @@ export async function detectCaptcha(page: Page): Promise<CaptchaChallenge | null
     same.action ??= c.action;
   };
 
-  const scans = await Promise.all(liveFrames(page).map(async (frame) => ({ scan: await scanFrame(frame) })));
+  const scans = (await Promise.all(liveFrames(page).map(scanFrame))).filter((scan): scan is FrameScan => scan !== null);
+  // v3 = script carregado com render=<sitekey>
   const v3Keys = new Map<string, boolean>();
-  for (const { scan } of scans) {
-    for (const src of scan?.scripts ?? []) {
+  for (const scan of scans) {
+    for (const src of scan.scripts) {
       const render = param(src, 'render');
       if (/\/recaptcha\/(api|enterprise)\.js/.test(src) && render && render !== 'explicit') v3Keys.set(render, src.includes('/enterprise.js'));
     }
   }
 
-  for (const { scan } of scans) {
-    if (!scan) continue;
+  for (const scan of scans) {
     const pageUrl = scan.url;
 
     for (const { src, visible } of scan.iframes) {
@@ -122,10 +120,7 @@ export function describeCaptcha(c: CaptchaChallenge): string {
   return `${name}, sitekey ${c.sitekey}, ${state}, página ${stripQuery(c.pageUrl)}`;
 }
 
-/**
- * Resolve o CAPTCHA no provedor configurado e injeta o token na página.
- * Sem CAPTCHA_API_KEY lança erro explicando o bloqueio. Não clica em nada: o submit fica com quem chamou.
- */
+/** Resolve no capsolver/2captcha e injeta o token. O reenvio do formulário fica com quem chamou. */
 export async function solveCaptcha(page: Page, challenge: CaptchaChallenge, log: Log, operadora: string): Promise<void> {
   const apiKey = process.env.CAPTCHA_API_KEY?.trim();
   if (!apiKey) {
@@ -184,7 +179,7 @@ function buildTask(provider: Provider, c: CaptchaChallenge): Record<string, unkn
 
   if (c.kind === 'recaptcha' && c.v3) {
     if (provider === '2captcha') {
-      // 2captcha não tem v3 com proxy.
+      // 2captcha não aceita proxy no v3
       return { type: 'RecaptchaV3TaskProxyless', ...base, pageAction: c.action, isEnterprise: c.enterprise, minScore: 0.9 };
     }
     return withProxy({ type: type(c.enterprise ? 'ReCaptchaV3EnterpriseTask' : 'ReCaptchaV3Task'), ...base, pageAction: c.action });
@@ -273,7 +268,7 @@ async function scanFrame(frame: Frame): Promise<FrameScan | null> {
   );
 }
 
-/** Roda na página: preenche os campos de resposta, faz a API do CAPTCHA devolver o token e chama os callbacks. */
+// Roda na página: preenche os campos de resposta, troca execute/getResponse para devolver o token e chama os callbacks.
 function injectToken(token: string, kind: CaptchaKind): number {
   const fields: Record<CaptchaKind, string> = {
     recaptcha: 'textarea[name="g-recaptcha-response"], input[name="g-recaptcha-response"], [id^="g-recaptcha-response"]',
@@ -321,7 +316,7 @@ function injectToken(token: string, kind: CaptchaKind): number {
     try {
       fn(token);
     } catch {
-      // callback da página falhou; o submit manual ainda pode passar
+      // o reenvio do formulário ainda pode passar
     }
   }
   return callbacks.size;

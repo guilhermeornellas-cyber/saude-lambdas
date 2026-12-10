@@ -6,15 +6,12 @@ import { fileURLToPath } from 'node:url';
 const DEFAULT_TIMEOUT_MS = 45_000;
 
 export interface ProxyConfig {
-  /** Valor para `--proxy-server` (sem credenciais: o Chromium não as aceita na flag). */
+  /** sem usuário/senha: o Chromium não aceita credenciais na flag */
   server: string;
   credentials?: { username: string; password: string };
 }
 
-/**
- * Lê PROXY_URL (http://usuario:senha@host:porta ou http://host:porta).
- * Usado para sair por um proxy residencial brasileiro (ex.: Porto, cujo antifraude barra IPs da AWS).
- */
+// PROXY_URL = http://usuario:senha@host:porta (proxy residencial para portais que barram IP da AWS)
 function proxyFromEnv(): ProxyConfig | null {
   const raw = process.env.PROXY_URL?.trim();
   if (!raw) return null;
@@ -37,20 +34,14 @@ function proxyFromEnv(): ProxyConfig | null {
 
 const proxy = proxyFromEnv();
 if (proxy) {
-  // Nunca loga usuário/senha do proxy.
   console.log(`Proxy ativo: ${proxy.server}${proxy.credentials ? ' (com autenticação)' : ''}`);
 }
-/** Proxy de PROXY_URL (para quem precisa repassá-lo a outro serviço, ex.: o solver de CAPTCHA). */
 export function activeProxy(): ProxyConfig | null {
   return proxy;
 }
 const proxyArgs = proxy ? [`--proxy-server=${proxy.server}`] : [];
 
-/**
- * `--user-agent` com o major do Chromium empacotado (o major do @sparticuz/chromium acompanha o do Chromium).
- * Cobre a 1ª requisição de abas abertas pelo próprio site, feita antes de o `setUserAgent` da aba ser aplicado.
- * Se a versão não puder ser lida, fica só o `setUserAgent` por aba.
- */
+// Abas abertas pelo site fazem a 1ª requisição antes do setUserAgent; a flag cobre esse caso.
 function bundledUserAgentArgs(): string[] {
   try {
     const entry = fileURLToPath(import.meta.resolve('@sparticuz/chromium'));
@@ -61,17 +52,12 @@ function bundledUserAgentArgs(): string[] {
   }
 }
 
-/** `navigator.webdriver` deixa de ser true sem precisar sobrescrevê-lo em JS (o getter trocado também é detectável). */
+// com AutomationControlled desligado o navigator.webdriver já nasce false, sem precisar de getter falso
 const ANTI_AUTOMATION_ARGS = ['--disable-blink-features=AutomationControlled', '--lang=pt-BR'];
 
-/** Chrome local com janela (CHROME_PATH + HEADLESS=false): usa o navegador como ele é, sem emulação. */
 export const isHeadful = () => Boolean(process.env.CHROME_PATH) && process.env.HEADLESS === 'false';
 
-/**
- * Abre o Chromium compatível com Lambda. Localmente, defina CHROME_PATH para
- * usar o Chrome instalado na máquina (com HEADLESS=false para ver a tela e
- * CHROME_USER_DATA_DIR para reaproveitar um perfil com histórico entre execuções).
- */
+/** Na Lambda usa o @sparticuz/chromium; local, o Chrome de CHROME_PATH (HEADLESS=false abre a janela). */
 export async function launchBrowser(): Promise<Browser> {
   const localChrome = process.env.CHROME_PATH;
 
@@ -81,7 +67,7 @@ export async function launchBrowser(): Promise<Browser> {
       headless: false,
       userDataDir: process.env.CHROME_USER_DATA_DIR || undefined,
       args: [...ANTI_AUTOMATION_ARGS, '--window-size=1366,900', ...proxyArgs],
-      // Sem os flags padrão do Puppeteer que um Chrome comum não teria (barra de automação, extensões e apps desativados).
+      // flags do Puppeteer que um Chrome comum não tem
       ignoreDefaultArgs: [
         '--enable-automation',
         '--disable-extensions',
@@ -114,12 +100,7 @@ export async function launchBrowser(): Promise<Browser> {
   });
 }
 
-/**
- * Stealth, executado antes de qualquer script do site em cada documento/frame. Só mexe no que está
- * fora do padrão de um Chrome desktop (no Chrome com janela, normalmente nada): `navigator.webdriver`
- * fica false como no Chrome real (undefined denunciaria), e `window.chrome`, `navigator.languages`
- * e `navigator.plugins` são preenchidos quando o headless os deixa vazios.
- */
+// Só corrige o que foge de um Chrome desktop. webdriver fica false (como no Chrome real), não undefined.
 function stealthScript(): void {
   if (navigator.webdriver) {
     Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false, configurable: true });
@@ -137,7 +118,6 @@ function stealthScript(): void {
   }
 
   if (navigator.plugins.length === 0) {
-    // Mesma lista que o Chrome desktop expõe hoje (visualizador de PDF embutido).
     const names = ['PDF Viewer', 'Chrome PDF Viewer', 'Chromium PDF Viewer', 'Microsoft Edge PDF Viewer', 'WebKit built-in PDF'];
     const plugins = names.map((name) => {
       const plugin = Object.create(Plugin.prototype) as Record<string, unknown>;
@@ -162,10 +142,6 @@ function stealthScript(): void {
   }
 }
 
-/**
- * User-Agent com a versão real do Chromium em uso (lida de `browser.version()`, ex.: "HeadlessChrome/158.0.8127.0"),
- * no formato reduzido que o Chrome envia hoje ("Chrome/158.0.0.0"). Assim o UA não contradiz os demais sinais do navegador.
- */
 const userAgentFor = (major: string) =>
   `Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/${major}.0.0.0 Safari/537.36`;
 
@@ -174,10 +150,7 @@ interface DesktopIdentity {
   userAgentMetadata: Protocol.Emulation.UserAgentMetadata;
 }
 
-/**
- * UA + Client Hints coerentes. Só o UA não basta: os cabeçalhos Sec-CH-UA continuariam dizendo
- * "HeadlessChrome", e o reCAPTCHA Enterprise compara os dois.
- */
+// Sem os Client Hints o Sec-CH-UA continua dizendo "HeadlessChrome", e o reCAPTCHA compara com o UA.
 const identities = new WeakMap<Browser, Promise<DesktopIdentity>>();
 function desktopIdentity(browser: Browser): Promise<DesktopIdentity> {
   let identity = identities.get(browser);
@@ -211,33 +184,28 @@ function desktopIdentity(browser: Browser): Promise<DesktopIdentity> {
   return identity;
 }
 
-/** Configuração aplicada a toda aba: autenticação do proxy, UA, idioma, viewport, timeouts e stealth. */
 async function preparePage(page: Page): Promise<void> {
-  // Antes de qualquer navegação: sem isso o proxy responde 407.
   if (proxy?.credentials) await page.authenticate(proxy.credentials);
   if (!isHeadful()) {
-    // Com janela, o Chrome já manda UA, idioma e tamanho reais; emular só criaria inconsistências.
+    // com janela o Chrome já manda UA, idioma e tamanho reais
     await page.setUserAgent(await desktopIdentity(page.browser()));
     await page.setExtraHTTPHeaders({ 'Accept-Language': 'pt-BR,pt;q=0.9' });
     await page.setViewport({ width: 1366, height: 900 });
   }
   page.setDefaultTimeout(DEFAULT_TIMEOUT_MS);
   page.setDefaultNavigationTimeout(DEFAULT_TIMEOUT_MS);
-  // Execução local via tsx (npm run invoke:*): o tsx embrulha funções com `__name(...)`, que não existe
-  // no navegador e quebraria este script e os `page.evaluate`. O bundle da Lambda não tem isso.
+  // tsx (execução local) injeta __name(...) nas funções, que não existe no navegador
   if (stealthScript.toString().includes('__name(')) {
     await page.evaluateOnNewDocument('globalThis.__name = (fn) => fn;');
   }
-  // Portais (Porto, Amil) bloqueiam navegadores que se identificam como automatizados.
   await page.evaluateOnNewDocument(stealthScript);
 }
 
-/** Cria uma aba com timeout padrão e downloads direcionados para `downloadDir`. */
 export async function openPage(browser: Browser, downloadDir: string): Promise<Page> {
   const page = await browser.newPage();
   await preparePage(page);
 
-  // Abas abertas pelo próprio site (ex.: links com target=_blank) também precisam do proxy autenticado e do stealth.
+  // abas abertas pelo próprio site também precisam de proxy e stealth
   browser.on('targetcreated', async (target) => {
     if (target.type() !== 'page') return;
     const newPage = await target.page().catch(() => null);

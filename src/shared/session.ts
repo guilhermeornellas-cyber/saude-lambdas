@@ -19,17 +19,15 @@ interface StoredSession {
 }
 
 export interface SessionStore {
-  /** Aplica cookies e storage salvos antes da 1ª navegação. Retorna false se não havia sessão. */
+  /** Chamar antes da primeira navegação. */
   restore(page: Page): Promise<boolean>;
   save(page: Page): Promise<void>;
-  /** Limpa os cookies restaurados (sessão inválida), para o login novo partir do zero. */
   discard(page: Page): Promise<void>;
 }
 
 /**
- * Sessão (cookies + localStorage/sessionStorage) por operadora e usuário em S3.
- * Desligado sem SESSION_BUCKET. Falhas de S3 só geram log: o fluxo segue com login completo.
- * O usuário entra na chave só como hash, porque a chave do objeto aparece em logs e no console do S3.
+ * Cookies + localStorage/sessionStorage por operadora e usuário no SESSION_BUCKET (sem ele, null).
+ * Erro de S3 vira só aviso no log. O usuário vai na chave como hash para o CPF não aparecer no bucket.
  */
 export function createSessionStore(operadora: string, user: string, log: Log, originFilter?: RegExp): SessionStore | null {
   const bucket = process.env.SESSION_BUCKET?.trim();
@@ -139,7 +137,6 @@ async function collectStorage(page: Page, wanted: (origin: string) => boolean): 
   return [...byOrigin.values()];
 }
 
-/** Roda em cada documento antes dos scripts da página; não sobrescreve o que a página já gravou. */
 function applyStorage(storage: OriginStorage[]): void {
   const entry = storage.find((s) => s.origin === location.origin);
   if (!entry) return;
@@ -147,7 +144,7 @@ function applyStorage(storage: OriginStorage[]): void {
     for (const [k, v] of Object.entries(entry.localStorage)) if (localStorage.getItem(k) === null) localStorage.setItem(k, v);
     for (const [k, v] of Object.entries(entry.sessionStorage)) if (sessionStorage.getItem(k) === null) sessionStorage.setItem(k, v);
   } catch {
-    // storage bloqueado (iframe sandbox): segue sem ele
+    // iframe sandbox sem acesso a storage
   }
 }
 
